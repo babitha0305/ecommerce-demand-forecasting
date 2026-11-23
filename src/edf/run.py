@@ -19,7 +19,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from . import data, evaluate, features, monitor  # noqa: E402
-from .models import DemandModel  # noqa: E402
+from .models import ORDER_QUANTILE, DemandModel  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 INK, MUTED, GRID, ACCENT, BASE = "#1f1d24", "#6f6b78", "#e6e4ea", "#2f6fdb", "#9a96a3"
@@ -92,7 +92,7 @@ def main(argv=None) -> dict:
     chosen = min(selection, key=selection.get)
     bt = evaluate.backtest(feat, n_origins=a.origins, target=chosen)
     scores = evaluate.score(bt)
-    costs = pd.DataFrame([evaluate.inventory_cost(bt, m) for m in ("xgboost", "ensemble", "seasonal_naive", "naive", "moving_average_4w")])
+    costs = pd.DataFrame([evaluate.inventory_cost(bt, m) for m in ("xgboost", "ensemble", "seasonal_naive", "naive", "moving_average_4w", "order_qty")])
     cov = evaluate.coverage(bt["units"], bt["p10"], bt["p90"])
     drift = monitor.drift_report(feat, features.FEATURES)
     alert = monitor.accuracy_alert(bt)
@@ -106,6 +106,7 @@ def main(argv=None) -> dict:
     (ROOT / "artifacts").mkdir(exist_ok=True)
     sc = scores.set_index("method"); cs = costs.set_index("method")
     best_base = sc.drop(["xgboost", "ensemble"])["WAPE"].idxmin()
+    cheapest = cs["cost_per_week"].idxmin()
     champion = sc["WAPE"].idxmin()
     # the API serves whichever method won the held-out test, not the one we hoped would win
     joblib.dump({"model": model, "champion": champion, "next_week_features": nxt_feat, "trained_until": last},
@@ -125,18 +126,23 @@ def main(argv=None) -> dict:
         "interval_coverage_p10_p90": cov,
         "inventory_cost": costs.to_dict("records"),
         "cost_reduction_vs_best_baseline": float(1 - cs.loc["xgboost", "total_cost"] / cs.loc[best_base, "total_cost"]),
+        "cheapest_ordering_method": cheapest,
+        "order_qty_cost_reduction_vs_best_baseline": float(1 - cs.loc["order_qty", "total_cost"] / cs.loc[best_base, "total_cost"]),
         "drift": drift.to_dict("records"), "accuracy_alert": alert,
         "top_features": imp.head(5).round(1).to_dict(),
     }
     out.mkdir(parents=True, exist_ok=True)
-    (out / "results.json").write_text(json.dumps(res, indent=2, default=str))
+    (out / "results.json").write_text(json.dumps(res, indent=2, default=str), encoding="utf-8")
     scores.to_csv(out / "scores.csv", index=False); costs.to_csv(out / "inventory_cost.csv", index=False)
     drift.to_csv(out / "drift.csv", index=False); bt.to_csv(out / "backtest_predictions.csv", index=False)
     write_report(out, res)
     print(scores.round(3).to_string(index=False))
     verdict = "beats" if res["xgboost_beats_best_baseline"] else "does NOT beat"
     print(f"\nXGBoost ({chosen}) WAPE {sc.loc['xgboost','WAPE']:.1%} {verdict} {best_base} {sc.loc[best_base,'WAPE']:.1%}; "
-          f"champion on test: {champion}; interval coverage {cov:.0%}. Report: {out}")
+          f"champion on test: {champion}; interval coverage {cov:.0%}.\n"
+          f"Ordering to the p{ORDER_QUANTILE*100:g} order quantity costs "
+          f"£{cs.loc['order_qty','cost_per_week']:,.0f}/week vs £{cs.loc[best_base,'cost_per_week']:,.0f} for {best_base} "
+          f"({res['order_qty_cost_reduction_vs_best_baseline']:.0%} less). Report: {out}")
     return res
 
 
@@ -178,6 +184,8 @@ The XGBoost 10–90% interval contained the actual **{r['interval_coverage_p10_p
 
 ## Business impact (assumption-based)
 Ordering to the forecast; lost margin = 35% of price per unit short, holding/markdown = 5% per unit left over.
+`order_qty` orders to the p{ORDER_QUANTILE*100:g} demand quantile instead, the cost-optimal level for those rates
+(0.35 / (0.35 + 0.05)); it is {r['order_qty_cost_reduction_vs_best_baseline']:.0%} cheaper than ordering to the {b.replace('_',' ')} forecast.
 | Method | Cost / week |
 |---|---|
 {crow}
@@ -194,7 +202,7 @@ Accuracy alert: recent WAPE {r['accuracy_alert']['recent_wape']:.1%} vs backtest
 - 2 years of history = one full seasonal cycle before the test window, so lag_52 is weak.
 - Cost rates are assumptions, not the retailer's margins. 1-week horizon only.
 """
-    (out / "results_memo.md").write_text(memo)
+    (out / "results_memo.md").write_text(memo, encoding="utf-8")
     if wins:
         b2 = (f"- Cut 1-week-ahead forecast error (WAPE) by {-gap:.0%} vs a {b.replace('_',' ')} baseline ({xg['WAPE']:.1%} vs {bb['WAPE']:.1%}) "
               f"in a {r['backtest_weeks']}-week rolling-origin backtest; 80% intervals covered {r['interval_coverage_p10_p90']:.0%} of actuals.")
@@ -208,7 +216,7 @@ Accuracy alert: recent WAPE {r['accuracy_alert']['recent_wape']:.1%} vs backtest
 {b2}
 - Packaged forecasts with p10/p90 intervals behind a FastAPI service using Vertex AI custom-container routes, with PSI drift checks, an accuracy alert and pytest tests.
 """
-    (out / "cv_bullets.md").write_text(cv)
+    (out / "cv_bullets.md").write_text(cv, encoding="utf-8")
 
 
 if __name__ == "__main__":

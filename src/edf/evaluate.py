@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .models import BASELINES, DemandModel
+from .models import BASELINES, HOLDING_RATE, MARGIN_RATE, DemandModel
 
 
 def wape(y, f) -> float:
@@ -35,7 +35,7 @@ def naive_scale(train: pd.DataFrame) -> float:
 
 
 def backtest(feat: pd.DataFrame, n_origins: int = 12, min_train_weeks: int = 60, target: str = "log",
-             skip_last: int = 0) -> pd.DataFrame:
+             skip_last: int = 0, calibrate: bool = False) -> pd.DataFrame:
     """Rolling origin: for each of the last n weeks, train on all earlier weeks and forecast that week.
 
     The model never sees the week it is forecasting or anything after it.
@@ -48,10 +48,10 @@ def backtest(feat: pd.DataFrame, n_origins: int = 12, min_train_weeks: int = 60,
     for origin in origins:
         train = feat[feat["week"] < origin]
         test = feat[feat["week"] == origin]
-        model = DemandModel(target=target).fit(train)
+        model = DemandModel(target=target, calibrate=calibrate).fit(train)
         pred = model.predict(test)
         out = test[["stock_code", "week", "units", "avg_price"]].copy()
-        out[["xgboost", "p10", "p90"]] = pred[["forecast", "p10", "p90"]].values
+        out[["xgboost", "p10", "p90", "order_qty"]] = pred[["forecast", "p10", "p90", "order_qty"]].values
         for name, fn in BASELINES.items():
             out[name] = fn(test).values
         out["ensemble"] = 0.5 * out["xgboost"] + 0.5 * out["moving_average_4w"]
@@ -69,7 +69,7 @@ def score(bt: pd.DataFrame, methods=("xgboost", "ensemble", "seasonal_naive", "n
     return pd.DataFrame(rows).sort_values("WAPE").reset_index(drop=True)
 
 
-def inventory_cost(bt: pd.DataFrame, method: str, margin_rate: float = 0.35, holding_rate: float = 0.05) -> dict:
+def inventory_cost(bt: pd.DataFrame, method: str, margin_rate: float = MARGIN_RATE, holding_rate: float = HOLDING_RATE) -> dict:
     """Weekly cost of ordering exactly the forecast.
 
     Under-forecast = lost margin on unmet demand (price x margin_rate per unit).

@@ -68,7 +68,9 @@ def predict(req: Request):
             point = float(p["forecast"])
         out.append({"stock_code": inst.stock_code.upper(), "week": str(row["week"].iat[0].date()),
                     "method": champ, "forecast_units": round(point, 1),
-                    "p10": round(float(p["p10"]), 1), "p90": round(float(p["p90"]), 1)})
+                    "p10": round(float(p["p10"]), 1), "p90": round(float(p["p90"]), 1),
+                    # cost-optimal stock level (p87.5 of demand), used for ordering rather than as a forecast
+                    "order_quantity": round(float(p["order_qty"]), 1)})
     return {"predictions": out}
 
 

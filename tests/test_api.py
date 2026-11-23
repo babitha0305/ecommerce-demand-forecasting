@@ -33,4 +33,5 @@ def test_predict_uses_champion(client):
     assert p[0]["method"] == "moving_average_4w"
     assert p[0]["forecast_units"] == pytest.approx(round(float(nxt["roll_mean_4"].iat[0]), 1))
     assert p[0]["p10"] <= p[0]["p90"]
+    assert p[0]["order_quantity"] >= 0
     assert p[1]["error"] == "unknown product"

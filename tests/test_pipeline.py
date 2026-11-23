@@ -42,6 +42,10 @@ def test_features_have_no_leakage(feat):
     exp = g.transform(lambda s: s.shift(1).rolling(4).mean())
     both = m4 & exp.notna()
     assert np.allclose(f.loc[both, "roll_mean_4"], exp[both])
+    # last year's ramp uses only weeks t-56..t-52
+    ly = (g.shift(52) + 1) / (g.transform(lambda s: s.shift(53).rolling(4, min_periods=1).mean()) + 1)
+    m52 = f["ly_ramp"].notna() & ly.notna()
+    assert m52.any() and np.allclose(f.loc[m52, "ly_ramp"], ly[m52])
 
 
 def test_metrics():
@@ -57,6 +61,13 @@ def test_model_outputs_ordered_and_non_negative(feat, target):
     m = DemandModel(target=target, params={**DemandModel().params, "n_estimators": 30}).fit(tr)
     pr = m.predict(tr.tail(40))
     assert (pr["p10"] >= 0).all() and (pr["p10"] <= pr["forecast"]).all() and (pr["forecast"] <= pr["p90"]).all()
+    assert (pr["order_qty"] >= 0).all() and (pr["order_qty"] <= pr["p90"]).all()
+
+
+def test_calibration_removes_in_sample_bias(feat):
+    tr = feat.dropna(subset=["lag_1"])
+    m = DemandModel(target="log", calibrate=True, params={**DemandModel().params, "n_estimators": 30}).fit(tr)
+    assert m.predict(tr)["forecast"].sum() == pytest.approx(tr["units"].sum(), rel=0.01)
 
 
 def test_backtest_trains_only_on_past(feat):

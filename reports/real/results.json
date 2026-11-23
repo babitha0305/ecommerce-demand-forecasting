@@ -11,9 +11,9 @@
     "pct_removed": 6.01
   },
   "model_selection_validation_wape": {
-    "tweedie": 0.5774886916037657,
-    "log": 0.532577964049522,
-    "scaled": 0.6079396070362723
+    "tweedie": 0.5751966702015076,
+    "log": 0.5348596395432793,
+    "scaled": 0.6038041958151378
   },
   "chosen_target": "log",
   "n_products": 50,
@@ -23,6 +23,13 @@
   "backtest_rows": 600,
   "scores": [
     {
+      "method": "ensemble",
+      "WAPE": 0.4848081565726653,
+      "MAE": 176.92750468681706,
+      "MASE": 0.9499431502554609,
+      "bias": -0.22232442994923032
+    },
+    {
       "method": "moving_average_4w",
       "WAPE": 0.48552971694235636,
       "MAE": 177.19083333333333,
@@ -30,18 +37,11 @@
       "bias": -0.15028588913347277
     },
     {
-      "method": "ensemble",
-      "WAPE": 0.4865592495685772,
-      "MAE": 177.56655440172182,
-      "MASE": 0.9533742781652851,
-      "bias": -0.216611181070656
-    },
-    {
       "method": "xgboost",
-      "WAPE": 0.5163710189835286,
-      "MAE": 188.44616090457887,
-      "MASE": 1.0117880770438599,
-      "bias": -0.2829364730078392
+      "WAPE": 0.5155118637080285,
+      "MAE": 188.13261791448696,
+      "MASE": 1.0101046303899568,
+      "bias": -0.29436297076498785
     },
     {
       "method": "naive",
@@ -59,24 +59,24 @@
     }
   ],
   "best_baseline": "moving_average_4w",
-  "champion_on_test": "moving_average_4w",
+  "champion_on_test": "ensemble",
   "xgboost_beats_best_baseline": false,
-  "wape_improvement_vs_best_baseline": -0.06352093592828179,
-  "interval_coverage_p10_p90": 0.7916666666666666,
+  "wape_improvement_vs_best_baseline": -0.06175141442317056,
+  "interval_coverage_p10_p90": 0.7866666666666666,
   "inventory_cost": [
     {
       "method": "xgboost",
-      "lost_margin": 75352.37167703263,
-      "holding_cost": 3343.494969478493,
-      "total_cost": 78695.86664651112,
-      "cost_per_week": 6557.98888720926
+      "lost_margin": 77037.83070915868,
+      "holding_cost": 3143.86614999802,
+      "total_cost": 80181.6968591567,
+      "cost_per_week": 6681.8080715963915
     },
     {
       "method": "ensemble",
-      "lost_margin": 67613.2673586808,
-      "holding_cost": 3893.1259418639775,
-      "total_cost": 71506.39330054478,
-      "cost_per_week": 5958.866108378731
+      "lost_margin": 68403.37018153058,
+      "holding_cost": 3785.7934330932794,
+      "total_cost": 72189.16361462386,
+      "cost_per_week": 6015.763634551989
     },
     {
       "method": "seasonal_naive",
@@ -98,9 +98,18 @@
       "holding_cost": 4832.485500893549,
       "total_cost": 67434.74864773113,
       "cost_per_week": 5619.562387310928
+    },
+    {
+      "method": "order_qty",
+      "lost_margin": 36763.06477220137,
+      "holding_cost": 16500.81994892061,
+      "total_cost": 53263.884721121976,
+      "cost_per_week": 4438.657060093498
     }
   ],
-  "cost_reduction_vs_best_baseline": -0.1669928074857423,
+  "cost_reduction_vs_best_baseline": -0.18902640651948865,
+  "cheapest_ordering_method": "order_qty",
+  "order_qty_cost_reduction_vs_best_baseline": 0.21014186618586794,
   "drift": [
     {
       "feature": "weeks_to_christmas",
@@ -120,6 +129,11 @@
     {
       "feature": "zero_share_13",
       "psi": 0.8972685094126636,
+      "status": "significant"
+    },
+    {
+      "feature": "yoy_level",
+      "psi": 0.43454041929712356,
       "status": "significant"
     },
     {
@@ -153,13 +167,18 @@
       "status": "moderate"
     },
     {
+      "feature": "momentum_4_13",
+      "psi": 0.15812593142005896,
+      "status": "moderate"
+    },
+    {
       "feature": "roll_max_4",
       "psi": 0.1539257055210026,
       "status": "moderate"
     },
     {
       "feature": "roll_std_4",
-      "psi": 0.14919311839154525,
+      "psi": 0.14866086558991562,
       "status": "moderate"
     },
     {
@@ -183,26 +202,31 @@
       "status": "moderate"
     },
     {
-      "feature": "is_q4",
-      "psi": 0.0,
-      "status": "stable"
+      "feature": "ly_ramp",
+      "psi": 0.11529734355557614,
+      "status": "moderate"
     },
     {
       "feature": "log_price",
       "psi": 0.0,
       "status": "stable"
+    },
+    {
+      "feature": "is_q4",
+      "psi": 0.0,
+      "status": "stable"
     }
   ],
   "accuracy_alert": {
-    "recent_wape": 0.5029394698208873,
-    "overall_wape": 0.5079130571828075,
+    "recent_wape": 0.5070555863187914,
+    "overall_wape": 0.505464509487997,
     "alert": false
   },
   "top_features": {
-    "roll_mean_4": 249.5,
-    "lag_1": 200.3,
-    "roll_max_4": 44.2,
-    "week_of_year": 34.4,
-    "weeks_to_christmas": 26.7
+    "roll_mean_4": 293.3,
+    "lag_1": 227.0,
+    "roll_max_4": 72.6,
+    "week_of_year": 41.5,
+    "weeks_to_christmas": 29.3
   }
 }
